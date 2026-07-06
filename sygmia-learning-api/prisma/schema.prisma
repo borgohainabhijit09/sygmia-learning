@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum AssignmentType {
+  ASSIGNMENT
+  PROJECT
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role     @default(STUDENT)
+  isActive     Boolean  @default(true)
+  
+  coursesTaught Course[]
+  enrollments   Enrollment[]
+  progress      ChapterProgress[]
+  attendances   Attendance[]
+  payments      Payment[]
+  submissions   AssignmentSubmission[]
+  notifications Notification[]
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  thumbnail   String?
+  instructorId String
+  instructor  User     @relation(fields: [instructorId], references: [id])
+  modules     Module[]
+  enrollments Enrollment[]
+  assignments Assignment[]
+  liveSessions LiveSession[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("courses")
+}
+
+model Module {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  order       Int
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapters    Chapter[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("modules")
+}
+
+model Chapter {
+  id          String   @id @default(uuid())
+  title       String
+  content     String?  @db.Text
+  videoUrl    String?
+  order       Int
+  moduleId    String
+  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress    ChapterProgress[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("chapters")
+}
+
+model Enrollment {
+  id          String   @id @default(uuid())
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id])
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrolledAt  DateTime @default(now())
+
+  @@unique([studentId, courseId])
+  @@map("enrollments")
+}
+
+model ChapterProgress {
+  id          String   @id @default(uuid())
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id])
+  chapterId   String
+  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  completed   Boolean  @default(false)
+  completedAt DateTime?
+
+  @@unique([studentId, chapterId])
+  @@map("chapter_progress")
+}
+
+model Attendance {
+  id          String   @id @default(uuid())
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id])
+  date        DateTime
+  status      String   // "PRESENT" or "ABSENT"
+  createdAt   DateTime @default(now())
+
+  @@unique([studentId, date])
+  @@map("attendance")
+}
+
+model Payment {
+  id          String    @id @default(uuid())
+  studentId   String
+  student     User      @relation(fields: [studentId], references: [id])
+  title       String    @default("General Fee")
+  amount      Float
+  status      String    @default("PENDING")
+  paymentDate DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@map("payments")
+}
+
+model Assignment {
+  id          String   @id @default(uuid())
+  title       String
+  description String?  @db.Text
+  type        AssignmentType @default(ASSIGNMENT)
+  dueDate     DateTime?
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions AssignmentSubmission[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("assignments")
+}
+
+model AssignmentSubmission {
+  id           String   @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status       String   @default("PENDING") // PENDING, SUBMITTED, GRADED
+  score        String?
+  submittedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([assignmentId, studentId])
+  @@map("assignment_submissions")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title     String
+  message   String   @db.Text
+  status    String   @default("PENDING") // e.g., PENDING, READ
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model LiveSession {
+  id         String   @id @default(uuid())
+  courseId   String?
+  course     Course?  @relation(fields: [courseId], references: [id])
+  title      String
+  date       DateTime
+  startTime  String
+  endTime    String
+  mentorName String
+  meetLink   String
+  createdAt  DateTime @default(now())
+
+  @@map("live_sessions")
+}
